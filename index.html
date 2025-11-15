@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image" href="logo.jpg">
+<title>Chiffre Rail Fence - Version Avancée</title>
+
+<style>
+/* ===== Fond Galaxie Animé ===== */
+body {
+    font-family: Arial, sans-serif;
+    color: #d9ebff;
+    overflow-x: hidden;
+}
+body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: radial-gradient(circle, #1b2741, #06080f, black);
+    z-index: -2;
+}
+body::after {
+    content: '';
+    position: fixed;
+    top: -100%; left: -100%;
+    width: 300%; height: 300%;
+    opacity: 0.6;
+    background: url("app/a.jpg");
+    animation: starsMove 55s linear infinite;
+    z-index: -1;
+}
+@keyframes starsMove {
+    0% { transform: translate(0,0); } 
+    100% { transform: translate(50%,50%); }
+}
+
+/* ===== Conteneur ===== */
+.container {
+    max-width: 850px;
+    margin: 50px auto;
+    padding: 25px;
+    border-radius: 15px;
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 15px rgba(255,255,255,.25);
+}
+
+/* ===== Titre ===== */
+h1 {
+    text-align: center;
+    color: #84b7ff;
+}
+
+/* Champ texte */
+textarea, input[type=number], select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: none;
+    background: rgba(255,255,255,.18);
+    color: #fff;
+    margin-top: 8px;
+}
+textarea[readonly] {
+    background: rgba(255,255,255,.1);
+}
+
+/* Zone boutons */
+.buttons {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 15px;
+}
+button {
+    padding: 10px 18px;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.encrypt-btn {background:#4a90e2;color:white;} .encrypt-btn:hover{background:#357abd;}
+.decrypt-btn {background:#50c878;color:white;} .decrypt-btn:hover{background:#3a9b5f;}
+.auto-btn {background:#cc66ff;color:white;} .auto-btn:hover{background:#9b3cc6;}
+.copy-btn {background:#ffaa00;color:white;} .copy-btn:hover{background:#cc8400;}
+.history-btn {background:#ff6666;color:white;} .history-btn:hover{background:#cc4f4f;}
+
+/* Historique */
+.history-item {
+    background: rgba(255,255,255,0.12);
+    padding: 9px; border-radius: 7px;
+    margin-bottom: 8px;
+}
+
+/* Zigzag preview */
+.preview {
+    margin-top: 15px;
+    text-align: center;
+    font-family: monospace;
+    white-space: pre;
+    background: rgba(255,255,255,0.10);
+    padding: 10px;
+    border-radius: 6px;
+    display: none;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🔐 Chiffrement Rail Fence - Version Ultime</h1>
+
+<label>Texte à traiter :</label>
+<textarea id="inputText" placeholder="Entrez votre texte..." rows="3"></textarea>
+
+<label>Options :</label>
+<select id="spaceOption">
+    <option value="keep">Garder les espaces</option>
+    <option value="remove">Supprimer les espaces</option>
+</select>
+
+<label>Nombre de rails :</label>
+<input type="number" id="rails" value="3" min="2">
+
+<div class="buttons">
+    <button class="encrypt-btn" onclick="Encrypt()">Chiffrer</button>
+    <button class="decrypt-btn" onclick="Decrypt()">Déchiffrer</button>
+    <button class="auto-btn" onclick="autoDetect()">Détection Auto Rails</button>
+    <button class="copy-btn" onclick="copyResult()">Copier Résultat</button>
+    <button class="history-btn" onclick="toggleHistory()">Historique</button>
+</div>
+
+<label>Résultat :</label>
+<textarea id="outputText" readonly rows="3"></textarea>
+
+<div id="zigzag" class="preview"></div>
+
+<h3 id="histTitle" style="display:none;margin-top:25px;">Historique :</h3>
+<div id="history"></div>
+
+</div>
+
+<script>
+let historyData = [];
+let showHist = false;
+
+/* -------- Rail Fence Encrypt --------- */
+function encrypt(text, rails){
+    const arr = Array.from({length:rails},()=>[]);
+    let dir=1, pos=0;
+    for(let c of text){
+        arr[pos].push(c);
+        pos+=dir;
+        if(pos === rails-1 || pos===0) dir*=-1;
+    }
+    return arr.flat().join("");
+}
+
+/* -------- Rail Fence Decrypt --------- */
+function decrypt(text, rails){
+    const len=text.length;
+    const arr=Array.from({length:rails},()=>[]);
+    const sizes=new Array(rails).fill(0);
+    let pos=0,dir=1;
+
+    for(let i=0;i<len;i++){
+        sizes[pos]++; pos+=dir;
+        if(pos===rails-1||pos===0) dir*=-1;
+    }
+    let idx=0;
+    for(let r=0;r<rails;r++)
+        for(let j=0;j<sizes[r];j++)
+            arr[r].push(text[idx++]);
+
+    const out=[], count=new Array(rails).fill(0);
+    pos=0; dir=1;
+    for(let i=0;i<len;i++){
+        out.push(arr[pos][count[pos]++]||"");
+        pos+=dir;
+        if(pos===rails-1||pos===0) dir*=-1;
+    }
+    return out.join("");
+}
+
+/* -------- Actions boutons --------- */
+function handleSpaces(text){
+    return document.getElementById("spaceOption").value === "remove" ?
+           text.replace(/\s+/g,"") : text;
+}
+
+function Encrypt(){
+    const rails = parseInt(document.getElementById("rails").value);
+    let text = handleSpaces(document.getElementById("inputText").value);
+    let result = encrypt(text,rails);
+    document.getElementById("outputText").value=result;
+    showZigZag(text, rails);
+}
+
+function Decrypt(){
+    const rails = parseInt(document.getElementById("rails").value);
+    let text = handleSpaces(document.getElementById("inputText").value);
+    let result = decrypt(text,rails);
+    document.getElementById("outputText").value=result;
+    historyData.push({text,rails,result});
+    drawHistory();
+}
+
+/* -------- Brute Force Rails Test --------- */
+function autoDetect(){
+    let text = document.getElementById("inputText").value;
+    let cleaned = text.replace(/\s+/g,"");
+    let results="Possibilités détectées :\n";
+
+    for(let r=2;r<=cleaned.length-1;r++){
+        results+=`${r} rails → ${decrypt(cleaned,r)}\n`;
+    }
+    alert(results);
+}
+
+/* -------- Copy Button --------- */
+function copyResult(){
+    navigator.clipboard.writeText(document.getElementById("outputText").value);
+    alert("📋 Copié !");
+}
+
+/* -------- Historique --------- */
+function toggleHistory(){
+    showHist=!showHist;
+    document.getElementById("histTitle").style.display = showHist?"block":"none";
+    document.getElementById("history").style.display = showHist?"block":"none";
+}
+
+function drawHistory(){
+    const box = document.getElementById("history");
+    box.innerHTML="";
+    historyData.forEach(item=>{
+        box.innerHTML+=`<div class='history-item'>
+        <b>Entrée :</b> ${item.text}<br>
+        <b>Rails :</b> ${item.rails}<br>
+        <b>Sortie :</b> ${item.result}
+        </div>`;
+    });
+}
+
+/* -------- ZigZag Preview --------- */
+function showZigZag(text, rails){
+    const arr = Array.from({length:rails},()=>[]);
+    let pos=0,dir=1;
+    for(let c of text){
+        arr[pos].push(c);
+        pos+=dir;
+        if(pos===rails-1||pos===0) dir*=-1;
+    }
+    let out = arr.map(r => r.join("  ")).join("\n");
+    const box=document.getElementById("zigzag");
+    box.style.display="block";
+    box.textContent=out;
+}
+</script>
+</body>
+</html>
